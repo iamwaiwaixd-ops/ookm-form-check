@@ -1,37 +1,54 @@
 import { LM, POSE_CONNECTIONS } from './config.js';
 
 /**
- * Computes the exact rendered video rectangle inside a container using object-fit: contain.
+ * Computes the exact rendered video content rectangle (accounting for object-fit: contain letterboxing)
+ * in CSS pixels relative to the overlay canvas element's top-left origin.
  */
-function getVideoContainRect(videoEl, canvasWidth, canvasHeight) {
+export function getVideoContainRect(videoEl, canvasEl) {
+  const canvasRect = canvasEl.getBoundingClientRect();
+  const videoRect = videoEl.getBoundingClientRect();
+
+  const boxW = Math.max(1, videoRect.width || canvasRect.width || 1);
+  const boxH = Math.max(1, videoRect.height || canvasRect.height || 1);
   const vw = videoEl.videoWidth || 720;
   const vh = videoEl.videoHeight || 1280;
-  const containerAspect = canvasWidth / Math.max(1, canvasHeight);
+
+  const boxAspect = boxW / boxH;
   const videoAspect = vw / Math.max(1, vh);
 
-  let drawW, drawH, offsetX, offsetY;
-  if (videoAspect > containerAspect) {
-    drawW = canvasWidth;
-    drawH = canvasWidth / videoAspect;
-    offsetX = 0;
-    offsetY = (canvasHeight - drawH) * 0.5;
+  let drawW, drawH, innerX, innerY;
+  if (videoAspect > boxAspect) {
+    drawW = boxW;
+    drawH = boxW / videoAspect;
+    innerX = 0;
+    innerY = (boxH - drawH) * 0.5;
   } else {
-    drawH = canvasHeight;
-    drawW = canvasHeight * videoAspect;
-    offsetY = 0;
-    offsetX = (canvasWidth - drawW) * 0.5;
+    drawH = boxH;
+    drawW = boxH * videoAspect;
+    innerY = 0;
+    innerX = (boxW - drawW) * 0.5;
   }
+
+  const offsetX = (videoRect.left - canvasRect.left) + innerX;
+  const offsetY = (videoRect.top - canvasRect.top) + innerY;
+
   return { drawW, drawH, offsetX, offsetY };
 }
 
-function drawPillTag(ctx, x, y, text, bgColor, textColor = '#f8fafc', borderColor = null) {
+function drawPillTag(ctx, x, y, text, bgColor, textColor = '#f8fafc', borderColor = null, bounds = null) {
   ctx.save();
   ctx.font = '600 12px -apple-system, BlinkMacSystemFont, "PingFang TC", "Microsoft JhengHei", sans-serif';
   const padX = 7;
   const h = 21;
   const w = ctx.measureText(text).width + padX * 2;
-  const rx = x - w / 2;
-  const ry = y - h / 2;
+  let cx = x;
+  let cy = y;
+  if (bounds) {
+    cx = Math.max(bounds.minX + w * 0.5 + 2, Math.min(bounds.maxX - w * 0.5 - 2, cx));
+    cy = Math.max(bounds.minY + h * 0.5 + 2, Math.min(bounds.maxY - h * 0.5 - 2, cy));
+  }
+  const rx = cx - w / 2;
+  const ry = cy - h / 2;
 
   ctx.beginPath();
   if (ctx.roundRect) {
@@ -49,7 +66,7 @@ function drawPillTag(ctx, x, y, text, bgColor, textColor = '#f8fafc', borderColo
   ctx.fillStyle = textColor;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(text, x, y + 0.5);
+  ctx.fillText(text, cx, cy + 0.5);
   ctx.restore();
 }
 
@@ -85,19 +102,21 @@ export function renderPoseOverlay({
 }) {
   if (!canvas || !videoEl) return;
   const rect = canvas.getBoundingClientRect();
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const cw = Math.max(1, Math.round(rect.width));
-  const ch = Math.max(1, Math.round(rect.height));
+  if (rect.width < 1 || rect.height < 1) return;
 
-  if (canvas.width !== cw * dpr || canvas.height !== ch * dpr) {
-    canvas.width = cw * dpr;
-    canvas.height = ch * dpr;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const targetW = Math.max(1, Math.round(rect.width * dpr));
+  const targetH = Math.max(1, Math.round(rect.height * dpr));
+
+  if (canvas.width !== targetW || canvas.height !== targetH) {
+    canvas.width = targetW;
+    canvas.height = targetH;
   }
 
   const ctx = canvas.getContext('2d');
   ctx.save();
-  ctx.scale(dpr, dpr);
-  ctx.clearRect(0, 0, cw, ch);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
 
   if (!frames || frames.length === 0) {
     ctx.restore();
@@ -117,7 +136,18 @@ export function renderPoseOverlay({
     return;
   }
 
-  const { drawW, drawH, offsetX, offsetY } = getVideoContainRect(videoEl, cw, ch);
+  // Exact scale from CSS pixels of canvas bounding box to physical canvas buffer pixels
+  const scaleX = canvas.width / rect.width;
+  const scaleY = canvas.height / rect.height;
+  ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
+
+  const { drawW, drawH, offsetX, offsetY } = getVideoContainRect(videoEl, canvas);
+  const pillBounds = {
+    minX: offsetX,
+    maxX: offsetX + drawW,
+    minY: offsetY,
+    maxY: offsetY + drawH,
+  };
   const mapPt = (idx) => ({
     x: offsetX + lms[idx].x * drawW,
     y: offsetY + lms[idx].y * drawH,
@@ -257,15 +287,18 @@ export function renderPoseOverlay({
           activeSh.x,
           activeSh.y - 22,
           side === 'L' ? lblL : lblR,
-          side === 'L' ? 'rgba(14, 165, 233, 0.88)' : 'rgba(255, 106, 26, 0.88)'
+          side === 'L' ? 'rgba(14, 165, 233, 0.88)' : 'rgba(255, 106, 26, 0.88)',
+          '#f8fafc',
+          null,
+          pillBounds
         );
       }
     } else {
       if (lSh.vis >= 0.3) {
-        drawPillTag(ctx, lSh.x, lSh.y - 20, lblL, 'rgba(14, 165, 233, 0.90)');
+        drawPillTag(ctx, lSh.x, lSh.y - 20, lblL, 'rgba(14, 165, 233, 0.90)', '#f8fafc', null, pillBounds);
       }
       if (rSh.vis >= 0.3) {
-        drawPillTag(ctx, rSh.x, rSh.y - 20, lblR, 'rgba(255, 106, 26, 0.90)');
+        drawPillTag(ctx, rSh.x, rSh.y - 20, lblR, 'rgba(255, 106, 26, 0.90)', '#f8fafc', null, pillBounds);
       }
     }
   }
@@ -294,7 +327,8 @@ export function renderPoseOverlay({
           : `${lang === 'en' ? 'Hip' : '髖'} ${occTxt}`,
         'rgba(9, 16, 31, 0.84)',
         hipOk ? '#38bdf8' : '#fbbf24',
-        'rgba(56, 189, 248, 0.45)'
+        'rgba(56, 189, 248, 0.45)',
+        pillBounds
       );
 
       drawPillTag(
@@ -306,7 +340,8 @@ export function renderPoseOverlay({
           : `${lang === 'en' ? 'Knee' : '膝'} ${occTxt}`,
         'rgba(9, 16, 31, 0.84)',
         kneeOk ? '#ff8c42' : '#fbbf24',
-        'rgba(255, 140, 66, 0.45)'
+        'rgba(255, 140, 66, 0.45)',
+        pillBounds
       );
     } else if (clipFeatures.exerciseId === 'row') {
       // Draw Ear-to-Shoulder gauge segments on Left & Right + horizontal shoulder tilt guide
@@ -346,7 +381,8 @@ export function renderPoseOverlay({
           `L ${trapL.toFixed(1)}%`,
           'rgba(9, 16, 31, 0.86)',
           '#38bdf8',
-          'rgba(56, 189, 248, 0.5)'
+          'rgba(56, 189, 248, 0.5)',
+          pillBounds
         );
       }
 
@@ -367,7 +403,8 @@ export function renderPoseOverlay({
           `R ${trapR.toFixed(1)}%`,
           'rgba(9, 16, 31, 0.86)',
           '#ff8c42',
-          'rgba(255, 106, 26, 0.5)'
+          'rgba(255, 106, 26, 0.5)',
+          pillBounds
         );
       }
     } else if (clipFeatures.exerciseId === 'triceps') {
@@ -399,7 +436,8 @@ export function renderPoseOverlay({
           lOk ? `L ${pf.elbowDegL.toFixed(0)}°` : `L ${occTxt}`,
           'rgba(9, 16, 31, 0.86)',
           lOk ? '#38bdf8' : '#fbbf24',
-          'rgba(56, 189, 248, 0.45)'
+          'rgba(56, 189, 248, 0.45)',
+          pillBounds
         );
       }
       if (rEl.vis >= 0.3) {
@@ -410,7 +448,8 @@ export function renderPoseOverlay({
           rOk ? `R ${pf.elbowDegR.toFixed(0)}°` : `R ${occTxt}`,
           'rgba(9, 16, 31, 0.86)',
           rOk ? '#ff8c42' : '#fbbf24',
-          'rgba(255, 106, 26, 0.45)'
+          'rgba(255, 106, 26, 0.45)',
+          pillBounds
         );
       }
     }

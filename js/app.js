@@ -610,6 +610,7 @@ function handleVideoFileChosen(file) {
   state.evaluation = null;
   state.isManualBoundaries = false;
 
+  dom.videoStageWrap.classList.remove('is-empty');
   dom.mainVideo.src = state.videoUrl;
   dom.mainVideo.load();
   dom.videoEmptyHint.hidden = true;
@@ -627,10 +628,17 @@ function handleVideoFileChosen(file) {
     const vh = dom.mainVideo.videoHeight;
     const dur = dom.mainVideo.duration || 0;
     dom.videoStageWrap.classList.toggle('landscape', vw > vh);
+    if (vw > 0 && vh > 0) {
+      dom.videoStageWrap.style.aspectRatio = `${vw} / ${vh}`;
+    }
     dom.fileMetaBar.textContent = `${file.name} · ${vw}×${vh} · ${dur.toFixed(1)}s · ${mb} MB`;
     dom.timeReadout.textContent = `0.00 / ${dur.toFixed(2)}s`;
     const ctx = dom.overlayCanvas.getContext('2d');
     ctx.clearRect(0, 0, dom.overlayCanvas.width, dom.overlayCanvas.height);
+    // Force mobile Safari / WebView to decode & paint the initial video frame instead of showing black
+    if (dur > 0.01 && dom.mainVideo.currentTime === 0) {
+      dom.mainVideo.currentTime = 0.001;
+    }
   };
 }
 
@@ -1017,6 +1025,9 @@ function bindEvents() {
   dom.mainVideo.addEventListener('timeupdate', drawCurrentOverlayFrame);
   dom.mainVideo.addEventListener('seeked', drawCurrentOverlayFrame);
   window.addEventListener('resize', drawCurrentOverlayFrame);
+  if ('ResizeObserver' in window) {
+    new ResizeObserver(() => drawCurrentOverlayFrame()).observe(dom.videoStageWrap);
+  }
 
   dom.btnSpeed.addEventListener('click', () => {
     state.playbackRateIdx = (state.playbackRateIdx + 1) % state.playbackRates.length;

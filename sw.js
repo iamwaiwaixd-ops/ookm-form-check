@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'ookm-form-check-shell-v1';
+const SHELL_CACHE = 'ookm-form-check-shell-v2';
 const MODEL_CACHE = 'ookm-form-check-mediapipe-v1';
 
 const APP_SHELL = [
