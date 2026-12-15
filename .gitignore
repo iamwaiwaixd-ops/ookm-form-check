@@ -1,0 +1,22 @@
+# Never commit user or test videos (real human clips stay strictly local)
+*.mp4
+*.MP4
+*.mov
+*.MOV
+*.webm
+*.WEBM
+*.mkv
+*.MKV
+*.avi
+*.AVI
+*.m4v
+*.M4V
+test-videos/
+samples/
+
+# OS / Editor files
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+node_modules/

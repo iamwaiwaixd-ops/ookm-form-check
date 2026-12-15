@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#132544"/>
+      <stop offset="100%" stop-color="#09101f"/>
+    </linearGradient>
+    <linearGradient id="cyan" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#1a75ff"/>
+    </linearGradient>
+    <linearGradient id="orange" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ff8c42"/>
+      <stop offset="100%" stop-color="#ff6a1a"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <rect x="20" y="20" width="472" height="472" rx="96" fill="none" stroke="#38bdf8" stroke-opacity="0.25" stroke-width="6"/>
+  <!-- Corner viewfinder ticks -->
+  <path d="M88 140 V88 H140 M372 88 H424 V140 M424 372 V424 H372 M140 424 H88 V372" fill="none" stroke="#38bdf8" stroke-opacity="0.55" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Stylized hip-hinge / pose skeleton with angle arc -->
+  <path d="M230 264 A54 54 0 0 1 285 215" fill="none" stroke="#14b8a6" stroke-width="10" stroke-dasharray="10 10" stroke-linecap="round"/>
+  <!-- Bones -->
+  <line x1="336" y1="154" x2="210" y2="262" stroke="url(#cyan)" stroke-width="22" stroke-linecap="round"/>
+  <line x1="210" y1="262" x2="262" y2="352" stroke="url(#orange)" stroke-width="22" stroke-linecap="round"/>
+  <line x1="262" y1="352" x2="252" y2="424" stroke="url(#cyan)" stroke-width="18" stroke-linecap="round"/>
+  <!-- Joints -->
+  <circle cx="364" cy="122" r="24" fill="#f8fafc"/>
+  <circle cx="336" cy="154" r="18" fill="#38bdf8"/>
+  <circle cx="210" cy="262" r="22" fill="#ff6a1a" stroke="#09101f" stroke-width="6"/>
+  <circle cx="262" cy="352" r="17" fill="#38bdf8"/>
+  <circle cx="252" cy="424" r="14" fill="#f8fafc"/>
+</svg>

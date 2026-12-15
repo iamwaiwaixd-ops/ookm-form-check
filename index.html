@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#09101f" />
+  <meta name="description" content="OOKM Form Check — 100% on-device MediaPipe Pose biomechanics & rep-by-rep coaching rules PWA. No cloud video upload." />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="OOKM Form" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./assets/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./assets/icon-192.png" />
+  <title>OOKM Form Check — 本機動作量度與逐 Rep 分析</title>
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <span class="dot-o"></span><span class="dot-b"></span>
+        </div>
+        <div class="brand-text">
+          <h1 data-i18n="appTitle">OOKM Form Check</h1>
+          <p data-i18n="appSubtitle">本機健身動作量度與逐 Rep 分析</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <span id="offlineBadge" class="badge-pill" data-i18n="offlineReady" hidden>離線可用</span>
+        <button type="button" id="btnCacheModel" class="btn-small" data-i18n="cacheModelBtn">預載離線模型</button>
+        <button type="button" id="btnInstall" class="btn-small" data-i18n="installApp" hidden>加到主畫面</button>
+        <button type="button" id="btnLang" class="btn-lang" aria-label="Switch language">EN</button>
+      </div>
+    </div>
+
+    <nav class="mode-tabs" role="tablist">
+      <button type="button" class="mode-tab active" data-tab="analyze" data-i18n="tabAnalyze">動作分析</button>
+      <button type="button" class="mode-tab" data-tab="settings" data-i18n="tabSettings">門檻設定</button>
+      <button type="button" class="mode-tab" data-tab="guide" data-i18n="tabGuide">量度限制與驗收說明</button>
+    </nav>
+  </header>
+
+  <div class="privacy-strip">
+    <div class="privacy-inner">
+      <span data-i18n="privacyBanner">本機私隱保證：所有影片只喺你部裝置瀏覽器內解碼同運算，絕不上傳至任何伺服器；匯出檔只含客觀數據，不包影片。</span>
+      <span class="principle-chip" data-i18n="principleTag">量度行先 · 教練規則第二 · 零雲端上傳</span>
+    </div>
+  </div>
+
+  <main class="app-main">
+    <!-- ==================== TAB 1: ANALYZE ==================== -->
+    <section id="viewAnalyze">
+      <div class="analyze-grid">
+        <!-- Left Column: Setup + Video Player & Skeleton Stage -->
+        <div>
+          <div class="card">
+            <h2 class="card-title" data-i18n="step1Title">1. 選擇動作模板、機位與訓練意圖</h2>
+
+            <div class="field-group">
+              <label class="field-label" for="exerciseSelect" data-i18n="exerciseLabel">動作模板（固定機位）</label>
+              <select id="exerciseSelect" class="select-input">
+                <option value="hip_hinge" data-i18n="ex_hip_hinge">Hip Hinge / Romanian Deadlift（側面機位）</option>
+                <option value="row" data-i18n="ex_row">Chest-Supported Row（背面機位）</option>
+                <option value="triceps" data-i18n="ex_triceps">Seated Overhead Triceps Extension Machine（正面機位）</option>
+              </select>
+              <span id="cameraPlaneBadge" class="camera-badge">側面機位 · 矢狀面量度</span>
+            </div>
+
+            <div class="field-group">
+              <span class="field-label" data-i18n="intentLabel">訓練意圖（決定評分與提示規則）</span>
+              <div class="intent-pills" id="intentGroup">
+                <button type="button" class="intent-btn active" data-intent="standard" data-i18n="intent_standard">標準全幅度</button>
+                <button type="button" class="intent-btn" data-intent="lengthened" data-i18n="intent_lengthened">拉長端優先</button>
+                <button type="button" class="intent-btn" data-intent="stability" data-i18n="intent_stability">穩定性優先</button>
+              </div>
+              <p id="intentDescText" class="intent-desc">頂端收縮與落底幅度同樣要求達標，同時監察代償與穩定度。</p>
+            </div>
+
+            <label class="mirror-row" for="mirrorCheckbox">
+              <input type="checkbox" id="mirrorCheckbox" />
+              <div class="mirror-text">
+                <strong data-i18n="mirrorToggle">前鏡頭鏡像影片（左右水平翻轉修正）</strong>
+                <small id="mirrorHintText">側面拍攝自動偵測近鏡側肢體關節信心度</small>
+              </div>
+            </label>
+          </div>
+
+          <div class="card">
+            <h2 class="card-title" data-i18n="step2Title">2. 載入動作影片（MP4 / MOV，支援手機直度片）</h2>
+
+            <label class="upload-zone" for="videoFileInput">
+              <strong data-i18n="uploadPrompt">撳呢度揀選本機影片（MP4 / MOV / WebM）</strong>
+              <span data-i18n="uploadSub">建議單人入鏡、機位固定、全身或目標關節清晰可見</span>
+            </label>
+            <input type="file" id="videoFileInput" accept="video/mp4,video/quicktime,video/webm,video/*" hidden />
+
+            <div id="fileMetaBar" class="file-meta-bar" hidden></div>
+
+            <div class="action-row">
+              <button type="button" id="btnAnalyze" class="btn-primary" disabled data-i18n="analyzeBtn">開始逐格量度分析</button>
+              <button type="button" id="btnCancelAnalyze" class="btn-danger" hidden data-i18n="cancelBtn">取消分析</button>
+            </div>
+
+            <div id="progressBox" class="progress-box" hidden>
+              <div class="progress-track">
+                <div id="progressFill" class="progress-fill"></div>
+              </div>
+              <div id="progressText" class="progress-text"></div>
+            </div>
+
+            <!-- Video & Pose Overlay Stage -->
+            <div id="videoStageWrap" class="video-stage-wrap" style="margin-top: 12px;">
+              <video id="mainVideo" playsinline muted preload="metadata"></video>
+              <canvas id="overlayCanvas"></canvas>
+              <div id="videoEmptyHint" class="video-empty-hint" data-i18n="noVideoYet">
+                尚未載入影片。揀選動作模板與 MP4 影片後即可喺本機開始分析。
+              </div>
+            </div>
+
+            <div class="playback-controls">
+              <button type="button" id="btnPlayPause" class="btn-secondary" disabled data-i18n="playPause">播放 / 暫停</button>
+              <button type="button" id="btnSpeed" class="btn-small" disabled>1.0x</button>
+              <label class="chip-toggle">
+                <input type="checkbox" id="chkLoopRep" />
+                <span data-i18n="loopRep">循環所選 Rep</span>
+              </label>
+              <span id="timeReadout" class="time-readout">0.00 / 0.00s</span>
+            </div>
+
+            <div class="overlay-toggles">
+              <label class="chip-toggle">
+                <input type="checkbox" id="chkShowSkeleton" checked />
+                <span data-i18n="toggleSkeleton">骨架與 33 點</span>
+              </label>
+              <label class="chip-toggle">
+                <input type="checkbox" id="chkShowLR" checked />
+                <span data-i18n="toggleLRLabels">L / R 解剖標記</span>
+              </label>
+              <label class="chip-toggle">
+                <input type="checkbox" id="chkShowAngles" checked />
+                <span data-i18n="toggleAngles">即時角度 / 輔助線</span>
+              </label>
+              <label class="chip-toggle" id="wrapToggleTrail">
+                <input type="checkbox" id="chkShowTrail" checked />
+                <span data-i18n="toggleTrail">髖中點軌跡線</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: Timeline, Manual Rep Editor, Summary & Cues, Trend Charts, Rep Table -->
+        <div>
+          <!-- Signal Timeline & Rep Segmentation -->
+          <div class="card">
+            <div class="card-title">
+              <span data-i18n="timelineTitle">主關節訊號時間軸與自動分 Rep</span>
+              <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                <span id="manualRepBadge" class="badge-pill" hidden data-i18n="manualEditedBadge">已手動修正邊界</span>
+                <button type="button" id="btnToggleRepEdit" class="btn-small" disabled data-i18n="editRepsBtn">手動修正 Rep 邊界</button>
+                <button type="button" id="btnResetAutoReps" class="btn-small" hidden data-i18n="resetAutoRepsBtn">重設自動分 Rep</button>
+              </div>
+            </div>
+            <p style="margin:0 0 8px; font-size:0.76rem; color:var(--text-muted);" data-i18n="timelineHint">
+              底部停頓與微調握法已自動過濾；撳任何 Rep 區間可跳播，分唔準可手動修正邊界。
+            </p>
+
+            <div id="signalLabelLine" style="font-size:0.75rem; color:var(--ookm-cyan); margin-bottom:5px; font-weight:600;"></div>
+            <div class="timeline-svg-wrap">
+              <svg id="timelineSvg" viewBox="0 0 760 165"></svg>
+            </div>
+
+            <!-- Manual Rep Boundary Editor Drawer -->
+            <div id="repEditorPanel" class="rep-editor-panel" hidden>
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+                <strong id="editingRepTitle" style="font-size:0.84rem; color:var(--ookm-cyan);">Rep 1</strong>
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                  <button type="button" id="btnAddRepAtPlayhead" class="btn-small" data-i18n="addRepBtn">+ 新增 Rep（以目前播放位置為中心）</button>
+                  <button type="button" id="btnSplitRepAtPlayhead" class="btn-small" data-i18n="splitRepBtn">喺播放游標拆開 Rep</button>
+                </div>
+              </div>
+
+              <div class="rep-editor-grid" id="repEditorInputsWrap">
+                <div class="stepper-box">
+                  <label data-i18n="repStartLbl">起點 (s)</label>
+                  <div class="stepper-row">
+                    <button type="button" class="btn-step" data-bound="start" data-delta="-0.1">-0.1</button>
+                    <input type="number" step="0.05" id="inpRepStart" />
+                    <button type="button" class="btn-step" data-bound="start" data-delta="0.1">+0.1</button>
+                  </div>
+                  <button type="button" id="btnSetStartPlayhead" class="btn-small" style="width:100%; margin-top:5px;" data-i18n="setStartHere">設起點＝游標</button>
+                </div>
+
+                <div class="stepper-box">
+                  <label id="lblRepTurn" data-i18n="repPeakLbl_top_down_top">落底點 (s)</label>
+                  <div class="stepper-row">
+                    <button type="button" class="btn-step" data-bound="turn" data-delta="-0.1">-0.1</button>
+                    <input type="number" step="0.05" id="inpRepTurn" />
+                    <button type="button" class="btn-step" data-bound="turn" data-delta="0.1">+0.1</button>
+                  </div>
+                  <button type="button" id="btnSetTurnPlayhead" class="btn-small" style="width:100%; margin-top:5px;" data-i18n="setPeakHere">設轉折點＝游標</button>
+                </div>
+
+                <div class="stepper-box">
+                  <label data-i18n="repEndLbl">終點 (s)</label>
+                  <div class="stepper-row">
+                    <button type="button" class="btn-step" data-bound="end" data-delta="-0.1">-0.1</button>
+                    <input type="number" step="0.05" id="inpRepEnd" />
+                    <button type="button" class="btn-step" data-bound="end" data-delta="0.1">+0.1</button>
+                  </div>
+                  <button type="button" id="btnSetEndPlayhead" class="btn-small" style="width:100%; margin-top:5px;" data-i18n="setEndHere">設終點＝游標</button>
+                </div>
+              </div>
+
+              <div class="rep-editor-actions">
+                <button type="button" id="btnMergeNextRep" class="btn-secondary" data-i18n="mergeNextBtn">合併下一 Rep</button>
+                <button type="button" id="btnDeleteRep" class="btn-danger" data-i18n="deleteRepBtn">刪除此 Rep</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Summary KPIs & Coaching Cues -->
+          <div class="card">
+            <div class="card-title">
+              <span data-i18n="summaryTitle">全組量度摘要與規則提示</span>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button type="button" id="btnExportJson" class="btn-small" disabled data-i18n="exportJson">匯出 JSON 數據</button>
+                <button type="button" id="btnExportCsv" class="btn-small" disabled data-i18n="exportCsv">匯出 CSV 表格</button>
+              </div>
+            </div>
+
+            <div class="kpi-grid">
+              <div class="kpi-box">
+                <div class="kpi-label" data-i18n="totalReps">總 Rep 數</div>
+                <div class="kpi-val cyan" id="kpiTotalReps">—</div>
+              </div>
+              <div class="kpi-box">
+                <div class="kpi-label" data-i18n="intentActive">目前評分意圖</div>
+                <div class="kpi-val orange" id="kpiIntent" style="font-size:0.98rem;">—</div>
+              </div>
+              <div class="kpi-box">
+                <div class="kpi-label" data-i18n="consistencyScore">全組規則評分</div>
+                <div class="kpi-val teal" id="kpiScore">—</div>
+              </div>
+              <div class="kpi-box">
+                <div class="kpi-label" id="kpiExtraLabel" data-i18n="occludedCount">「睇唔清」指標格數</div>
+                <div class="kpi-val" id="kpiExtraVal" style="font-size:0.98rem;">—</div>
+              </div>
+            </div>
+
+            <div id="lrVerifyBanner" style="font-size:0.75rem; color:#5eead4; margin-bottom:9px;" hidden></div>
+            <div id="proxyDisclaimerBox" class="disclaimer-box"></div>
+
+            <h3 style="margin:0 0 8px; font-size:0.85rem; color:var(--text-muted);" data-i18n="cuesTitle">
+              逐 Rep 客觀規則提示（超出門檻方會觸發）
+            </h3>
+            <ul id="cuesList" class="cues-list"></ul>
+          </div>
+
+          <!-- Overview Trend Charts -->
+          <div class="card">
+            <h2 class="card-title" data-i18n="chartsTitle">逐 Rep 主指標趨勢圖（疲勞與代償變化）</h2>
+            <div id="trendChartsContainer" class="trends-grid"></div>
+          </div>
+
+          <!-- Rep-by-Rep Metrics Table -->
+          <div class="card">
+            <h2 class="card-title" data-i18n="tableTitle">逐 Rep 客觀量度明細表</h2>
+            <div class="table-scroll">
+              <table class="rep-table" id="repMetricsTable">
+                <thead id="repTableHead"></thead>
+                <tbody id="repTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: THRESHOLD SETTINGS ==================== -->
+    <section id="viewSettings" hidden>
+      <div class="card">
+        <div class="card-title">
+          <span data-i18n="settingsTitle">客觀門檻與引擎設定</span>
+          <button type="button" id="btnResetDefaults" class="btn-secondary" data-i18n="resetDefaultsBtn">還原預設門檻</button>
+        </div>
+        <p style="margin:0 0 14px; font-size:0.82rem; color:var(--text-muted);" data-i18n="settingsDesc">
+          調整門檻會即時重新計算所有提示與評分（毋須重跑影片）；更改取樣 FPS 或模型版本後請撳「重跑完整分析」。
+        </p>
+
+        <div class="settings-section">
+          <h3 data-i18n="engineSection">MediaPipe 引擎與能見度門檻</h3>
+          <div class="settings-grid">
+            <div>
+              <label class="field-label" for="setModelVariant" data-i18n="lblModelVariant">Pose Landmarker 模型（固定 /1/ 版本）</label>
+              <select id="setModelVariant" class="select-input">
+                <option value="full" data-i18n="optModelFull">Full 高精準度 (~9.4 MB，推薦教練驗收)</option>
+                <option value="lite" data-i18n="optModelLite">Lite 輕量快速 (~5.8 MB，適合舊手機)</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label" for="setAnalysisFps" data-i18n="lblAnalysisFps">固定時間格取樣率 (FPS，確保重跑結果一致)</label>
+              <select id="setAnalysisFps" class="select-input">
+                <option value="12">12 FPS</option>
+                <option value="15">15 FPS (Default)</option>
+                <option value="20">20 FPS</option>
+                <option value="24">24 FPS</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label" for="setVisThreshold" data-i18n="lblVisThreshold">關節能見度門檻 (低於此值標示「睇唔清」)</label>
+              <input type="number" step="0.05" min="0.25" max="0.85" id="setVisThreshold" class="num-input" />
+            </div>
+            <div>
+              <label class="field-label" for="setSmoothRadius" data-i18n="lblSmoothRadius">零相位平滑視窗半徑 (格數)</label>
+              <input type="number" step="1" min="0" max="4" id="setSmoothRadius" class="num-input" />
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <h3 data-i18n="thHingeSection">Hip Hinge / RDL 門檻</h3>
+          <div class="settings-grid" id="settingsGridHinge"></div>
+        </div>
+
+        <div class="settings-section">
+          <h3 data-i18n="thRowSection">Chest-Supported Row 門檻（左右獨立檢驗）</h3>
+          <div class="settings-grid" id="settingsGridRow"></div>
+        </div>
+
+        <div class="settings-section">
+          <h3 data-i18n="thTriSection">Seated Overhead Triceps Extension 門檻</h3>
+          <div class="settings-grid" id="settingsGridTri"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: HONEST LIMITATIONS & VERIFICATION GUIDE ==================== -->
+    <section id="viewGuide" hidden>
+      <div class="card guide-prose" id="guideContentWrap"></div>
+    </section>
+  </main>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
